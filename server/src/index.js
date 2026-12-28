@@ -1,11 +1,14 @@
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    const auth = req.headers.get("Authorization");
     if (req.method === "POST" && url.pathname === "/watch/sync") {
-      if (req.headers.get("Authorization") !== `Bearer ${env.WATCH_TOKEN}`) {
-        return new Response("unauthorized", { status: 401 });
-      }
+      if (auth !== `Bearer ${env.WATCH_TOKEN}`) return new Response("unauthorized", { status: 401 });
       return watchSync(await req.json(), env);
+    }
+    if (url.pathname.startsWith("/api/")) {
+      if (auth !== `Bearer ${env.PHONE_TOKEN}`) return new Response("unauthorized", { status: 401 });
+      return phoneApi(req, url, env);
     }
     return new Response("not found", { status: 404 });
   },
@@ -30,4 +33,39 @@ async function watchSync(body, env) {
   );
   await env.DB.batch(stmts);
   return Response.json({ ok: body.blocks.map((b) => b.id) });
+}
+
+async function phoneApi(req, url, env) {
+  const now = Math.floor(Date.now() / 1000);
+  const id = url.pathname.match(/^\/api\/blocks\/([^/]+)$/)?.[1];
+
+  if (req.method === "GET" && url.pathname === "/api/blocks") {
+    const from = Number(url.searchParams.get("from"));
+    const to = Number(url.searchParams.get("to"));
+    const { results } = await env.DB.prepare(
+      "SELECT id, category, start, end FROM blocks WHERE deleted = 0 AND start < ? AND end > ? ORDER BY start"
+    ).bind(to, from).all();
+    const running = await env.DB.prepare(
+      "SELECT id, category, start FROM running WHERE k = 1 AND id IS NOT NULL"
+    ).first();
+    return Response.json({ blocks: results, running, now });
+  }
+  if (req.method === "POST" && url.pathname === "/api/blocks") {
+    const b = await req.json();
+    const newId = crypto.randomUUID();
+    await env.DB.prepare("INSERT INTO blocks (id, category, start, end, updated) VALUES (?, ?, ?, ?, ?)")
+      .bind(newId, b.category, b.start, b.end, now).run();
+    return Response.json({ id: newId });
+  }
+  if (req.method === "PUT" && id) {
+    const b = await req.json();
+    await env.DB.prepare("UPDATE blocks SET category = ?, start = ?, end = ?, updated = ? WHERE id = ? AND deleted = 0")
+      .bind(b.category, b.start, b.end, now, id).run();
+    return Response.json({ id });
+  }
+  if (req.method === "DELETE" && id) {
+    await env.DB.prepare("UPDATE blocks SET deleted = 1, updated = ? WHERE id = ?").bind(now, id).run();
+    return Response.json({ id });
+  }
+  return new Response("not found", { status: 404 });
 }

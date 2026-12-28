@@ -6,3 +6,7 @@ compatibility_date = "2026-12-01"
 binding = "DB"
 database_name = "timetracker"
 database_id = "489fa5f9-6540-4f0e-a1cd-0ac291d189de"
+
+# The phone page. Paths that aren't files fall through to the Worker.
+[assets]
+directory = "public"
