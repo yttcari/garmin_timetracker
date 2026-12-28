@@ -5,5 +5,4 @@ compatibility_date = "2026-12-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "timetracker"
-# Replace with the id printed by `npx wrangler d1 create timetracker`.
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "489fa5f9-6540-4f0e-a1cd-0ac291d189de"
