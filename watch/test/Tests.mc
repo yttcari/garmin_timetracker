@@ -1,4 +1,5 @@
 import Toybox.Application.Storage;
+import Toybox.Communications;
 import Toybox.Lang;
 import Toybox.Test;
 import Toybox.Time;
@@ -59,4 +60,79 @@ function mostRecentCategoryFirst(logger as Logger) as Boolean {
     var c = Store.categories();
     logger.debug(c.toString());
     return c[0].equals("Study") && c[1].equals("Meal") && c.size() == Categories.LIST.size();
+}
+
+(:test)
+function confirmKeepsUnsentAndTodaysSent(logger as Logger) as Boolean {
+    Storage.clearValues();
+    var m = Day.start(Day.now());
+    Store.begin("Work", m - 7200);
+    Store.switchTo("Meal", m - 3600);
+    Store.switchTo("Study", m + 60);
+    Store.stop(m + 120);
+    var b = Store.blocks();
+    var oldSent = (b[0] as Array)[0];
+    var todaySent = (b[2] as Array)[0];
+    Store.confirm([oldSent, todaySent, "unknown-id"], "", m + 200);
+    var left = Store.blocks();
+    logger.debug(left.toString());
+    return left.size() == 2 && (left[0] as Array)[1].equals("Meal") && !(left[0] as Array)[4]
+        && (left[1] as Array)[0].equals(todaySent) && (left[1] as Array)[4]
+        && Store.unsent(10).size() == 1;
+}
+
+(:test)
+function duplicateConfirmIsHarmless(logger as Logger) as Boolean {
+    Storage.clearValues();
+    var t = Day.now();
+    Store.begin("Work", t - 100);
+    Store.stop(t);
+    var id = (Store.blocks()[0] as Array)[0];
+    Store.confirm([id], "", t);
+    Store.confirm([id], "", t);
+    return Store.blocks().size() == 1 && Store.unsent(10).size() == 0;
+}
+
+(:test)
+function runningBlockNeedsSyncUntilConfirmed(logger as Logger) as Boolean {
+    Storage.clearValues();
+    var a = Store.needsSync();
+    Store.confirm([], "", Day.now());
+    var b = Store.needsSync();
+    Store.begin("Work", Day.now());
+    var c = Store.needsSync();
+    Store.confirm([], Store.runKey(), Day.now());
+    var d = Store.needsSync();
+    return a && !b && c && !d;
+}
+
+(:test)
+function phoneOutOfRangeKeepsQueue(logger as Logger) as Boolean {
+    Storage.clearValues();
+    var t = Day.now();
+    Store.begin("Work", t - 100);
+    Store.stop(t);
+    new Sync(null).onResponse(Communications.BLE_CONNECTION_UNAVAILABLE, null);
+    return Store.unsent(10).size() == 1 && Store.needsSync();
+}
+
+(:test)
+function batchesAreTen(logger as Logger) as Boolean {
+    Storage.clearValues();
+    Store.begin("Work", 1000);
+    for (var i = 1; i <= 25; i++) {
+        Store.switchTo("Work", 1000 + i);
+    }
+    return Store.unsent(10).size() == 10 && Store.unsent(100).size() == 25;
+}
+
+(:test)
+function confirmMatchesIdsFromJson(logger as Logger) as Boolean {
+    Storage.clearValues();
+    Store.begin("Work", 1000);
+    Store.stop(1100);
+    var id = (Store.blocks()[0] as Array)[0] as String;
+    var fresh = id.substring(0, 2) + id.substring(2, id.length());
+    Store.confirm([fresh], "", 1100);
+    return Store.unsent(10).size() == 0;
 }

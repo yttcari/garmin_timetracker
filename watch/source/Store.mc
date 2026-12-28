@@ -4,7 +4,9 @@ import Toybox.Lang;
 // "run":    [id, category, start]           the running block, or null
 // "blocks": [[id, category, start, end, sent], ...]
 // "mru":    category names, most recent first
+// "runSent": id of the running block the server last confirmed, "" for idle
 // Times are UTC epoch seconds.
+(:background)
 module Store {
     function running() as Array? {
         return Storage.getValue("run") as Array?;
@@ -45,6 +47,44 @@ module Store {
         mru = mru == null ? [] : mru as Array;
         mru.remove(cat);
         Storage.setValue("mru", [cat].addAll(mru));
+    }
+
+    function runKey() as String {
+        var run = running();
+        return run == null ? "" : run[0] as String;
+    }
+
+    function unsent(max as Number) as Array {
+        var out = [];
+        var b = blocks();
+        for (var i = 0; i < b.size() && out.size() < max; i++) {
+            if (!(b[i] as Array)[4]) {
+                out.add(b[i]);
+            }
+        }
+        return out;
+    }
+
+    function needsSync() as Boolean {
+        return unsent(1).size() > 0 || !runKey().equals(Storage.getValue("runSent"));
+    }
+
+    // Marks confirmed ids as sent and keeps only today's sent blocks. Unsent blocks are never removed.
+    function confirm(ids as Array, sentRun as String, t as Number) as Void {
+        var cut = Day.start(t);
+        var keep = [];
+        var b = blocks();
+        for (var i = 0; i < b.size(); i++) {
+            var k = b[i] as Array;
+            if (ids.indexOf(k[0]) >= 0) {
+                k[4] = true;
+            }
+            if (!k[4] || k[3] >= cut) {
+                keep.add(k);
+            }
+        }
+        Storage.setValue("blocks", keep);
+        Storage.setValue("runSent", sentRun);
     }
 
     function categories() as Array {

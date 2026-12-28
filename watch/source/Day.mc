@@ -2,6 +2,7 @@ import Toybox.Lang;
 import Toybox.Time;
 import Toybox.Time.Gregorian;
 
+(:background)
 module Day {
     function now() as Number {
         return Time.now().value();

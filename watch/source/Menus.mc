@@ -52,6 +52,7 @@ class CategoryDelegate extends WatchUi.Menu2InputDelegate {
         } else {
             Store.switchTo(cat, Day.now());
         }
+        new Sync(null).start();
         WatchUi.popView(WatchUi.SLIDE_DOWN);
     }
 }
@@ -67,6 +68,7 @@ class ActionDelegate extends WatchUi.Menu2InputDelegate {
             WatchUi.switchToView(Menus.categories(), new CategoryDelegate(), WatchUi.SLIDE_LEFT);
         } else if (id == :stop) {
             Store.stop(Day.now());
+            new Sync(null).start();
             WatchUi.popView(WatchUi.SLIDE_DOWN);
         } else {
             WatchUi.switchToView(new WatchUi.Confirmation("Discard this block?"), new DiscardDelegate(), WatchUi.SLIDE_LEFT);
@@ -82,6 +84,7 @@ class DiscardDelegate extends WatchUi.ConfirmationDelegate {
     function onResponse(response as Confirm) as Boolean {
         if (response == WatchUi.CONFIRM_YES) {
             Store.discard();
+            new Sync(null).start();
         }
         return true;
     }
