@@ -10,9 +10,12 @@ class Sync {
     var done as Method?;
     var started as Number = 0;
     var sentRun as String = "";
+    var force as Boolean;
 
-    function initialize(callback as Method?) {
+    // force: send once even with nothing queued, to fetch the category list.
+    function initialize(callback as Method?, forceOnce as Boolean) {
         done = callback;
+        force = forceOnce;
     }
 
     function start() as Void {
@@ -21,10 +24,11 @@ class Sync {
     }
 
     function next() as Void {
-        if (!Store.needsSync() || Day.now() - started > 20) {
+        if ((!force && !Store.needsSync()) || Day.now() - started > 20) {
             finish();
             return;
         }
+        force = false;
         var blocks = [];
         var b = Store.unsent(10);
         for (var i = 0; i < b.size(); i++) {
@@ -53,7 +57,9 @@ class Sync {
             finish();
             return;
         }
-        Store.confirm((data as Dictionary)["ok"] as Array, sentRun, Day.now());
+        var d = data as Dictionary;
+        Store.confirm(d["ok"] as Array, sentRun, Day.now());
+        Store.setCategories(d["cats"] as Array);
         next();
     }
 
@@ -71,7 +77,7 @@ class SyncService extends System.ServiceDelegate {
     }
 
     function onTemporalEvent() as Void {
-        new Sync(method(:exit)).start();
+        new Sync(method(:exit), false).start();
     }
 
     function exit() as Void {

@@ -5,6 +5,7 @@ import Toybox.Lang;
 // "blocks": [[id, category, start, end, sent], ...]
 // "mru":    category names, most recent first
 // "runSent": id of the running block the server last confirmed, "" for idle
+// "cats":   category list from the server
 // Times are UTC epoch seconds.
 (:background)
 module Store {
@@ -87,19 +88,29 @@ module Store {
         Storage.setValue("runSent", sentRun);
     }
 
+    function list() as Array {
+        var c = Storage.getValue("cats");
+        return c == null ? Categories.LIST : c as Array;
+    }
+
+    function setCategories(cats as Array) as Void {
+        Storage.setValue("cats", cats);
+    }
+
     function categories() as Array {
+        var all = list();
         var out = [];
         var mru = Storage.getValue("mru") as Array?;
         if (mru != null) {
             for (var i = 0; i < mru.size(); i++) {
-                if (Categories.LIST.indexOf(mru[i]) >= 0) {
+                if (all.indexOf(mru[i]) >= 0) {
                     out.add(mru[i]);
                 }
             }
         }
-        for (var i = 0; i < Categories.LIST.size(); i++) {
-            if (out.indexOf(Categories.LIST[i]) < 0) {
-                out.add(Categories.LIST[i]);
+        for (var i = 0; i < all.size(); i++) {
+            if (out.indexOf(all[i]) < 0) {
+                out.add(all[i]);
             }
         }
         return out;

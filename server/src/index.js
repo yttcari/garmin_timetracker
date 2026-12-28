@@ -15,7 +15,7 @@ export default {
 };
 
 // Body: { at, blocks: [{ id, cat, start, end }], running: { id, cat, start } | null }
-// Duplicate block ids are ignored, so resends are safe.
+// Duplicate block ids are ignored, so resends are safe. The reply carries the category list for the watch.
 async function watchSync(body, env) {
   const now = Math.floor(Date.now() / 1000);
   const insert = env.DB.prepare(
@@ -32,7 +32,12 @@ async function watchSync(body, env) {
     ).bind(r ? r.id : null, r ? r.cat : null, r ? r.start : null, body.at)
   );
   await env.DB.batch(stmts);
-  return Response.json({ ok: body.blocks.map((b) => b.id) });
+  return Response.json({ ok: body.blocks.map((b) => b.id), cats: await categories(env) });
+}
+
+async function categories(env) {
+  const { results } = await env.DB.prepare("SELECT name FROM categories ORDER BY position").all();
+  return results.map((r) => r.name);
 }
 
 async function phoneApi(req, url, env) {
@@ -48,7 +53,13 @@ async function phoneApi(req, url, env) {
     const running = await env.DB.prepare(
       "SELECT id, category, start FROM running WHERE k = 1 AND id IS NOT NULL"
     ).first();
-    return Response.json({ blocks: results, running, now });
+    return Response.json({ blocks: results, running, categories: await categories(env), now });
+  }
+  if (req.method === "PUT" && url.pathname === "/api/categories") {
+    const { names } = await req.json();
+    const insert = env.DB.prepare("INSERT INTO categories (name, position) VALUES (?, ?)");
+    await env.DB.batch([env.DB.prepare("DELETE FROM categories"), ...names.map((n, i) => insert.bind(n, i))]);
+    return Response.json({ categories: names });
   }
   if (req.method === "POST" && url.pathname === "/api/blocks") {
     const b = await req.json();

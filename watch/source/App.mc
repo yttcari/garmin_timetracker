@@ -14,7 +14,7 @@ class App extends Application.AppBase {
         if (Background.getTemporalEventRegisteredTime() == null) {
             Background.registerForTemporalEvent(new Time.Duration(5 * 60));
         }
-        new Sync(null).start();
+        new Sync(null, true).start();
         return [new MainView(), new MainDelegate()];
     }
 

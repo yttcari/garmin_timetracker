@@ -112,7 +112,7 @@ function phoneOutOfRangeKeepsQueue(logger as Logger) as Boolean {
     var t = Day.now();
     Store.begin("Work", t - 100);
     Store.stop(t);
-    new Sync(null).onResponse(Communications.BLE_CONNECTION_UNAVAILABLE, null);
+    new Sync(null, false).onResponse(Communications.BLE_CONNECTION_UNAVAILABLE, null);
     return Store.unsent(10).size() == 1 && Store.needsSync();
 }
 
@@ -135,4 +135,23 @@ function confirmMatchesIdsFromJson(logger as Logger) as Boolean {
     var fresh = id.substring(0, 2) + id.substring(2, id.length());
     Store.confirm([fresh], "", 1100);
     return Store.unsent(10).size() == 0;
+}
+
+(:test)
+function serverCategoriesReplaceConfig(logger as Logger) as Boolean {
+    Storage.clearValues();
+    Store.begin("Meal", 1000);
+    Store.switchTo("Break", 1100);
+    Store.setCategories(["Work", "Gym", "Meal"]);
+    var c = Store.categories();
+    logger.debug(c.toString());
+    return c.size() == 3 && c[0].equals("Meal") && c[1].equals("Work") && c[2].equals("Gym");
+}
+
+(:test)
+function syncReplyUpdatesCategories(logger as Logger) as Boolean {
+    Storage.clearValues();
+    new Sync(null, true).onResponse(200, {"ok" => [], "cats" => ["Work", "Gym"]});
+    var c = Store.categories();
+    return c.size() == 2 && c[0].equals("Work") && c[1].equals("Gym") && !Store.needsSync();
 }

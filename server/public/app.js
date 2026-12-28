@@ -43,8 +43,8 @@ async function load() {
   } catch (e) {
     if (failed(e) === null) return;
     data = localStorage[key]
-      ? { ...JSON.parse(localStorage[key]), offline: true }
-      : { blocks: [], running: null, ws, from, to, offline: true };
+      ? { categories: [], ...JSON.parse(localStorage[key]), offline: true }
+      : { blocks: [], running: null, categories: [], ws, from, to, offline: true };
   }
   render();
 }
@@ -112,6 +112,10 @@ function render() {
       ${chart(all)}
       ${totals(sums(all, data.from, data.to))}
     </section>
+    <section>
+      <h2>Watch categories</h2>
+      ${categoryList()}
+    </section>
     <section class="settings">
       <button class="wide" data-csv>Export CSV</button>
       <label>Time zone
@@ -120,6 +124,30 @@ function render() {
       <button class="wide quiet" data-signout>Sign out</button>
     </section>`;
   ticker = setInterval(tick, 1000);
+}
+
+function categoryList() {
+  const cats = data.categories;
+  return `<ul class="cats">${cats.map((c) => `<li>
+      <span class="label"><span class="dot" style="background:${color(c)}"></span>${esc(c)}</span>
+      ${cats.length > 1 ? `<button class="quiet" data-remove="${esc(c)}" aria-label="Remove ${esc(c)}">Remove</button>` : ""}
+    </li>`).join("")}</ul>
+    <form class="addcat">
+      <input name="cat" placeholder="New category" required autocomplete="off">
+      <button class="primary">Add</button>
+    </form>
+    <p class="error" id="cat-error"></p>
+    <p class="muted">The watch gets this list the next time you open the app on it.</p>`;
+}
+
+async function saveCategories(names) {
+  try {
+    await api("/categories", "PUT", { names });
+    load();
+  } catch (e) {
+    const m = failed(e);
+    if (m !== null) app.querySelector("#cat-error").textContent = m;
+  }
 }
 
 function current() {
@@ -224,7 +252,7 @@ function edit(block) {
   sheet.innerHTML = `<form>
     <h2 tabindex="-1" autofocus>${block ? "Edit block" : "Add block"}</h2>
     <label>Category <input name="category" list="cats" required autocomplete="off" value="${esc(b.category)}"></label>
-    <datalist id="cats">${order().map((c) => `<option value="${esc(c)}">`).join("")}</datalist>
+    <datalist id="cats">${[...new Set([...data.categories, ...order()])].map((c) => `<option value="${esc(c)}">`).join("")}</datalist>
     <label>Start <input name="start" type="datetime-local" required value="${local(b.start)}"></label>
     <label>End <input name="end" type="datetime-local" required value="${local(b.end)}"></label>
     <p class="muted">Times in ${esc(tz())}</p>
@@ -315,7 +343,7 @@ function signIn(message = "") {
 }
 
 app.addEventListener("click", (e) => {
-  const el = e.target.closest("[data-go],[data-edit],[data-add],[data-csv],[data-signout],[data-day]");
+  const el = e.target.closest("[data-go],[data-edit],[data-add],[data-csv],[data-signout],[data-day],[data-remove]");
   if (!el) return;
   if (el.dataset.go !== undefined || el.dataset.day) {
     day = el.dataset.day || (el.dataset.go === "0" ? dayOf(now(), tz()) : addDays(day, Number(el.dataset.go)));
@@ -324,8 +352,16 @@ app.addEventListener("click", (e) => {
   if (el.dataset.edit) return edit(data.blocks.find((b) => b.id === el.dataset.edit));
   if (el.dataset.add !== undefined) return edit(null);
   if (el.dataset.csv !== undefined) return exportCsv();
+  if (el.dataset.remove) return saveCategories(data.categories.filter((c) => c !== el.dataset.remove));
   delete localStorage.token;
   signIn();
+});
+
+app.addEventListener("submit", (e) => {
+  if (!e.target.matches(".addcat")) return;
+  e.preventDefault();
+  const name = e.target.cat.value.trim();
+  if (name && !data.categories.includes(name)) saveCategories([...data.categories, name]);
 });
 
 app.addEventListener("change", (e) => {
