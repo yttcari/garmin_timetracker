@@ -2,7 +2,7 @@
 <iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
     <iq:application id="40e6701ee37d458b98a8f2b409623aab" type="watch-app" name="@Strings.AppName" entry="App" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.3.0">
         <iq:products>
-            <iq:product id="fr245"/>
+            <iq:product id="fr245m"/>
         </iq:products>
         <iq:permissions/>
         <iq:languages>
