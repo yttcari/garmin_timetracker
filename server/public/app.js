@@ -298,7 +298,11 @@ function edit(block) {
 
 async function exportCsv() {
   const z = tz();
-  const cell = (v) => (/[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v);
+  // A leading ' stops spreadsheet apps from running a category name like "=..." as a formula.
+  const cell = (v) => {
+    const s = /^[=+\-@\t\r]/.test(v) ? `'${v}` : String(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
   try {
     const r = await api(`/blocks?from=0&to=${now() + 86400}`);
     const lines = [["category", "start", "end", "minutes", "timezone", "id"]].concat(
