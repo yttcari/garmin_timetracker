@@ -1,0 +1,9 @@
+.DS_Store
+watch/bin/
+watch/source/Secrets.mc
+*.der
+*.pem
+node_modules/
+.wrangler/
+.dev.vars
+._*
