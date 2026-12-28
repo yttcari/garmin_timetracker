@@ -1,9 +1,21 @@
+# macOS
 .DS_Store
+._*
+
+# Watch build output and packages
 watch/bin/
+*.prg
+*.iq
+*.prg.debug.xml
+
+# Secrets: watch build config, signing keys, Worker secrets, env files
 watch/source/Secrets.mc
 *.der
 *.pem
+.dev.vars
+.env
+.env.*
+
+# Worker / web tooling
 node_modules/
 .wrangler/
-.dev.vars
-._*
